@@ -1,0 +1,46 @@
+{
+  "id": "derivative-of-sine",
+  "title": "正弦函数的导数",
+  "course": "高等数学",
+  "oneLiner": "正弦求导得余弦，复合时别忘乘内层的系数",
+  "prereq": ["导数的定义", "复合函数"],
+  "sections": [
+    {"type":"text","md":"考前最容易丢分的地方，不是记不住 $(\\sin x)'=\\cos x$，而是遇到 $\\sin(kx)$、$\\sin(x^2)$ 时忘了链式法则那一层。这一页只讲清这一件事。"},
+    {"type":"formula","title":"正弦导数与链式形式","latex":"\\frac{d}{dx}\\sin(kx)=k\\cos(kx)","note":"$k$ 为常数；更一般地 $(\\sin u)'=u'\\cos u$。"},
+    {"type":"symbols","title":"符号拆解","rows":[
+      {"sym":"$\\sin(kx)$","meaning":"以 $kx$ 为自变量的正弦","unit":""},
+      {"sym":"$k$","meaning":"内层线性系数，决定周期","unit":""},
+      {"sym":"$k\\cos(kx)$","meaning":"对 $x$ 求导后的结果","unit":""},
+      {"sym":"$u'$","meaning":"内层函数对 $x$ 的导数","unit":""}
+    ]},
+    {"type":"analogy","title":"打个比方","md":"把它想成传送带：外层正弦是加工机器，内层 $kx$ 是送料速度。成品的变化率不只是机器本身的效率，还要乘上送料速度 $k$。漏掉 $k$，等于假设传送带匀速为 1。"},
+    {"type":"visual","title":"拖动振幅与频率，看曲线和斜率","viz":"function-plot",
+     "params":[
+       {"key":"A","label":"振幅 A","min":0.2,"max":3,"step":0.1,"value":1},
+       {"key":"k","label":"频率 k","min":0.5,"max":3,"step":0.1,"value":1}
+     ],
+     "xRange":[-6.283,6.283],"yRange":[-3.2,3.2],
+     "series":[
+       {"label":"A·sin(kx)","expr":"p.A*Math.sin(p.k*x)","width":2},
+       {"label":"A·k·cos(kx)（导数）","expr":"p.A*p.k*Math.cos(p.k*x)","width":2,"dash":[5,4]},
+       {"label":"y = 0","expr":"0","dash":[4,4]}
+     ],
+     "note":"把 k 从 1 拖到 2：正弦被压缩，导数曲线的振幅却翻了一倍——这就是那个容易被漏掉的 $k$。"},
+    {"type":"callout","kind":"trap","title":"高频易错","md":"最典型的错是写成 $(\\sin(kx))'=\\cos(kx)$。错因是把 $kx$ 当成了 $x$，跳过了内层求导。凡是 $\\sin(\\cdot)$ 括号里不是单独的 $x$，都要补一个内层导数。"},
+    {"type":"list","title":"考前速记","ordered":false,"items":[
+      "$(\\sin x)'=\\cos x$，$(\\cos x)'=-\\sin x$，别把符号记反",
+      "复合一律用 $(\\sin u)'=u'\\cos u$，先找 $u$ 再求 $u'$",
+      "常数倍可以提到求导号外，$\\sin(kx)$ 的导数是 $k\\cos(kx)$ 不是 $\\cos(kx)$"
+    ]}
+  ],
+  "quiz": [
+    {"type":"mc","q":"$\\frac{d}{dx}\\sin(3x)$ 等于：","options":["$\\cos(3x)$","$3\\cos(3x)$","$\\frac{1}{3}\\cos(3x)$","$-3\\cos(3x)$"],"answer":1,"explain":"内层 $u=3x$，$u'=3$，所以结果是 $3\\cos(3x)$。A 漏了链式法则的 $u'$；C 把乘错成除；D 是把正弦记成余弦导数才会出现的负号。"},
+    {"type":"mc","q":"$(\\sin(x^2))'$ 等于：","options":["$\\cos(x^2)$","$2x\\cos(x^2)$","$2\\cos(x^2)$","$-\\cos(x^2)$"],"answer":1,"explain":"内层 $u=x^2$，$u'=2x$，故为 $2x\\cos(x^2)$。A、C 都把内层导数算错或漏掉，D 符号也错。"},
+    {"type":"fill","q":"$(\\sin(5x))'$ 中，结果里正弦前面的系数是？（填数字）","answer":["5","5cos(5x)","5\\cos(5x)"],"explain":"$\\sin(5x)$ 的导数是 $5\\cos(5x)$，系数是 5。"}
+  ],
+  "flashcards": [
+    {"front":"$(\\sin x)'$ 等于什么？","back":"$\\cos x$"},
+    {"front":"复合正弦 $(\\sin u)'$ 的公式是什么？","back":"$u'\\cos u$，别忘了内层的 $u'$"},
+    {"front":"$(\\cos x)'$ 的符号是正还是负？","back":"负，$(\\cos x)'=-\\sin x$"}
+  ]
+}

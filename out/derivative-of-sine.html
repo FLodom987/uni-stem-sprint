@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>正弦函数的导数</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<script>/* ============================================================
+   主题引导 · 三页共用
+   ------------------------------------------------------------
+   在 <head> 内联执行：先落 data-theme 再应用样式，首屏不闪。
+   三档循环：auto（跟随系统）→ dark → light → auto。
+   偏好写 localStorage['kp:theme']，file:// 下不可用时自动降级为
+   仅本次会话生效，不报错、不影响页面功能。
+   ============================================================ */
+(function () {
+  var KEY = 'kp:theme';
+  var ORDER = ['auto', 'dark', 'light'];
+  var LABEL = { auto: '◐ 自动', dark: '● 深色', light: '○ 浅色' };
+  var HINT = {
+    auto: '主题：跟随系统（点击切到深色）',
+    dark: '主题：深色（点击切到浅色）',
+    light: '主题：浅色（点击切到跟随系统）'
+  };
+
+  function read() {
+    try {
+      var v = window.localStorage.getItem(KEY);
+      return ORDER.indexOf(v) > -1 ? v : 'auto';
+    } catch (e) { return 'auto'; }
+  }
+  function write(v) {
+    try { window.localStorage.setItem(KEY, v); } catch (e) { /* 隐私模式下静默降级 */ }
+  }
+
+  var mode = read();
+  var root = document.documentElement;
+  if (mode !== 'auto') root.setAttribute('data-theme', mode);
+
+  function paintButtons() {
+    var btns = document.querySelectorAll('[data-theme-toggle]');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].textContent = LABEL[mode];
+      btns[i].setAttribute('title', HINT[mode]);
+      btns[i].setAttribute('aria-label', HINT[mode]);
+      btns[i].setAttribute('data-mode', mode);
+    }
+  }
+
+  function apply(next) {
+    mode = next;
+    if (mode === 'auto') root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', mode);
+    paintButtons();
+    /* 画布配色写在 CSS 变量里，切主题后需要重绘，详见 app.js 的可视化模块 */
+    try {
+      document.dispatchEvent(new CustomEvent('kp:themechange', { detail: { mode: mode } }));
+    } catch (e) {
+      var ev = document.createEvent('Event');
+      ev.initEvent('kp:themechange', true, true);
+      document.dispatchEvent(ev);
+    }
+  }
+
+  /* 按钮在 body 里，head 阶段还不存在：委托监听 + 就绪后补文案 */
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    while (t && t.nodeType === 1) {
+      if (t.hasAttribute('data-theme-toggle')) {
+        e.preventDefault();
+        apply(ORDER[(ORDER.indexOf(mode) + 1) % ORDER.length]);
+        write(mode);
+        return;
+      }
+      t = t.parentNode;
+    }
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { paintButtons(); });
+  } else {
+    paintButtons();
+  }
+
+  /* 多标签页同步：同一浏览器另一页改了主题，这边跟着切 */
+  window.addEventListener('storage', function (e) {
+    if (e.key === KEY) apply(read());
+  });
+
+  window.KPTheme = { get: function () { return mode; }, set: apply };
+})();
+</script>
+<style>
+/* ============================================================
+   3.0 视觉骨架 · 馆藏复印本 / Reserve Copy
+   ------------------------------------------------------------
+   原创设计：从「考前在图书馆复印的一叠讲义」这一具体物件长出
+   配色与版式，未复用任何既有主题模板、配色表或角色素材。
+   视图层唯一文件；DOM 钩子与状态 class 见 references 契约。
+   ============================================================ */
+
+:root{
+  color-scheme:light;
+
+  /* 纸（三阶）与墨（两阶） */
+  --bg:#EFE6CE;          /* 页面：旧书页暖黄 */
+  --surface:#FBF6E9;     /* 卡片：米白纸片 */
+  --surface-2:#F2E9D4;   /* 次级：表头 / 滑块卡 / 代码块 */
+  --ink:#2C2820;         /* 正文：暖墨黑 */
+  --ink-2:#6B614C;       /* 次要：褪墨 */
+  --line:#D6C8AC;        /* 纸边 / 分隔 */
+
+  /* 语义与点睛 */
+  --brand:#2E4A5C;       /* 藏青墨：书脊布面 / 钢笔 */
+  --brand-soft:#DCE6E9;
+  --ok:#3E6647;          /* 苔绿：答对 / 已掌握 */
+  --ok-soft:#E4EBDC;
+  --bad:#9A3A2B;         /* 朱砂：藏书章 / 订正笔 */
+  --bad-soft:#F5E2DA;
+  --warn:#86621F;        /* 赭金：提醒 */
+  --warn-soft:#F3E9CE;
+  --mark:#E3BE46;        /* 荧光笔：只用于进度与选中 */
+  --mark-soft:#F6E7B4;
+
+  /* 画布（app.js 读取，勿改名） */
+  --viz-1:#2E4A5C; --viz-2:#9A3A2B; --viz-3:#AE7C2C; --viz-4:#6B614C;
+  --viz-grid:#E1D4B8; --viz-axis:#9C8D70; --viz-tick:#796C54; --viz-error:#9A3A2B;
+
+  /* 质感与字体 */
+  --grain:rgba(120,96,50,.035);
+  --rule:rgba(120,96,50,.075);
+  --shadow:0 1px 0 rgba(74,58,32,.10), 0 6px 18px -12px rgba(74,58,32,.35);
+  --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --font-print:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;
+  --font-mono:"SFMono-Regular",Consolas,"Liberation Mono","Courier New",monospace;
+  --radius:3px; --radius-sm:2px;
+}
+
+/* 深色：闭馆后的阅览室（深褐，不是纯黑）。画布曲线整套换亮色。 */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1B1A16; --surface:#26241E; --surface-2:#302C24;
+  --ink:#F1E8D4; --ink-2:#B9AD93; --line:#494232;
+  --brand:#A7C8D8; --brand-soft:#2B3A3E;
+  --ok:#9CC08A; --ok-soft:#2A3527;
+  --bad:#E39A88; --bad-soft:#3A2A25;
+  --warn:#E2C176; --warn-soft:#3A3222;
+  --mark:#D8B253; --mark-soft:#4A3E22;
+  --viz-1:#9FC4D8; --viz-2:#E2917F; --viz-3:#E0B563; --viz-4:#ADA086;
+  --viz-grid:#3A342A; --viz-axis:#6F6450; --viz-tick:#ADA086; --viz-error:#E2917F;
+  --grain:rgba(240,225,190,.022);
+  --rule:rgba(240,225,190,.05);
+  --shadow:0 1px 0 rgba(0,0,0,.35), 0 8px 22px -14px rgba(0,0,0,.8);
+}
+@media screen and (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#1B1A16; --surface:#26241E; --surface-2:#302C24;
+    --ink:#F1E8D4; --ink-2:#B9AD93; --line:#494232;
+    --brand:#A7C8D8; --brand-soft:#2B3A3E;
+    --ok:#9CC08A; --ok-soft:#2A3527;
+    --bad:#E39A88; --bad-soft:#3A2A25;
+    --warn:#E2C176; --warn-soft:#3A3222;
+    --mark:#D8B253; --mark-soft:#4A3E22;
+    --viz-1:#9FC4D8; --viz-2:#E2917F; --viz-3:#E0B563; --viz-4:#ADA086;
+    --viz-grid:#3A342A; --viz-axis:#6F6450; --viz-tick:#ADA086; --viz-error:#E2917F;
+    --grain:rgba(240,225,190,.022);
+    --rule:rgba(240,225,190,.05);
+    --shadow:0 1px 0 rgba(0,0,0,.35), 0 8px 22px -14px rgba(0,0,0,.8);
+  }
+}
+
+/* ============ 全局 ============ */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--font-ui);font-size:15px;line-height:1.85;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--mark-soft);color:var(--ink)}
+a{color:var(--brand)}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
+[tabindex="0"]:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 22px 72px}
+#app,#warn-slot{min-width:0}
+p{margin:0 0 12px}
+p:last-child{margin-bottom:0}
+ul,ol{margin:0 0 12px;padding-left:24px}
+li{margin:6px 0}
+strong{font-weight:600}
+
+/* ============ 顶栏 / 进度：书页天头 + 荧光笔划过 ============ */
+.bar{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:3px double var(--line)}
+.bar-in{max-width:860px;margin:0 auto;padding:9px 22px;display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.bar-title{
+  font-family:var(--font-print);font-size:14px;color:var(--ink);text-decoration:none;
+  flex:0 1 auto;min-width:0;max-width:30%;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;letter-spacing:.02em;
+}
+.bar-title:hover{color:var(--brand)}
+/* 顶栏导航：← 总览 / 错题本 / 主题切换 */
+.nav{
+  flex:none;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.03em;
+  color:var(--ink-2);text-decoration:none;white-space:nowrap;
+  border-bottom:1px solid transparent;padding-bottom:1px;
+}
+.nav:hover{color:var(--brand);text-decoration:none;border-bottom-color:var(--brand)}
+.nav-btn{
+  flex:none;display:inline-block;font-family:var(--font-mono);font-size:11px;letter-spacing:.03em;
+  color:var(--ink-2);background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius-sm);padding:4px 9px;cursor:pointer;white-space:nowrap;
+  text-decoration:none;transition:border-color .15s,background .15s,color .15s;
+}
+.nav-btn:hover{border-color:var(--brand);color:var(--brand);background:var(--surface-2);text-decoration:none}
+.bar-track{
+  flex:1;min-width:90px;height:7px;
+  background:repeating-linear-gradient(0deg,transparent 0 3px,var(--rule) 3px 4px),var(--surface-2);
+  border:1px solid var(--line);overflow:hidden;
+}
+.bar-fill{height:100%;width:0;background:var(--mark);box-shadow:inset 0 -1px 0 rgba(0,0,0,.08)}
+.bar-stat{
+  font-family:var(--font-mono);font-size:11.5px;color:var(--ink-2);
+  white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.02em;
+}
+
+/* ============ 页头：书页页眉 ============ */
+header.hd{padding:34px 0 22px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.hero{display:flex;gap:22px;align-items:flex-start}
+.hero-txt{flex:1;min-width:0}
+.course{
+  display:inline-block;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;
+  color:var(--brand);background:var(--brand-soft);
+  border:1px solid var(--line);border-left:3px solid var(--brand);
+  padding:3px 10px;margin-bottom:14px;
+}
+h1{
+  font-family:var(--font-print);font-size:32px;line-height:1.35;
+  margin:0 0 12px;font-weight:600;letter-spacing:.01em;color:var(--ink);
+  border-left:3px solid var(--bad);padding-left:16px;
+}
+.one-liner{
+  font-family:var(--font-print);font-size:16.5px;color:var(--ink-2);
+  margin:0 0 14px;line-height:1.8;max-width:44em;
+}
+.prereq{
+  font-family:var(--font-mono);font-size:11.5px;color:var(--ink-2);
+  border-left:2px solid var(--line);padding-left:12px;margin:0;letter-spacing:.01em;
+}
+
+/* ============ 卡片与正文：卡片目录检索卡 ============ */
+section.card{
+  position:relative;background-color:var(--surface);
+  background-image:repeating-linear-gradient(97deg,var(--grain) 0 1px,transparent 1px 6px);
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px 24px;margin:20px 0;box-shadow:var(--shadow);min-width:0;
+}
+section.card:not(.plain)::before{
+  content:"";position:absolute;left:-1px;top:-1px;width:58px;height:3px;background:var(--brand);
+}
+section.card.plain{
+  background:none;background-image:none;border:none;box-shadow:none;
+  padding:0;margin:18px 0;
+}
+section.card.plain::before{display:none}
+.card h2{
+  font-family:var(--font-print);font-size:18px;font-weight:600;
+  margin:0 0 14px;padding-bottom:9px;border-bottom:1px dashed var(--line);
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--ink);
+}
+.card h2 .tag,.tag{
+  font-family:var(--font-mono);font-size:10.5px;font-weight:400;letter-spacing:.04em;
+  color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);padding:2px 9px;
+}
+.card p{max-width:46em}
+code{
+  font-family:var(--font-mono);font-size:12.5px;
+  background:var(--surface-2);border:1px solid var(--line);
+  padding:1px 5px;border-radius:var(--radius-sm);color:var(--ink);
+}
+pre{
+  background:var(--surface-2);border:1px solid var(--line);border-left:3px solid var(--brand);
+  padding:14px 16px;overflow-x:auto;margin:0 0 12px;line-height:1.7;
+}
+pre code{background:none;border:none;padding:0;font-size:12.5px}
+blockquote{
+  margin:0 0 12px;padding:10px 16px;border-left:3px solid var(--bad);
+  color:var(--ink-2);background:var(--warn-soft);
+  font-family:var(--font-print);font-size:15px;
+}
+
+/* ============ 公式 / 符号表：横格纸 + 朱笔圈出的符号 ============ */
+.formula{
+  background-color:var(--surface);
+  background-image:repeating-linear-gradient(0deg,transparent 0 27px,var(--rule) 27px 28px);
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  padding:22px 14px;text-align:center;overflow-x:auto;overflow-y:hidden;
+}
+.formula .katex-display{margin:0}
+.formula .katex{color:var(--ink)}
+.fnote{font-size:13.5px;color:var(--ink-2);margin-top:12px;text-align:left;line-height:1.8}
+.flab{font-family:var(--font-mono);font-size:11px;color:var(--ink-2);letter-spacing:.04em}
+.tblwrap{overflow-x:auto;margin-top:10px}
+table.sym{width:100%;border-collapse:collapse;font-size:14px}
+table.sym th{
+  text-align:left;font-family:var(--font-mono);font-size:10.5px;font-weight:400;
+  letter-spacing:.08em;color:var(--brand);background:var(--surface-2);
+  padding:9px 12px;border-bottom:2px solid var(--brand);white-space:nowrap;
+}
+table.sym td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.75}
+table.sym tr:last-child td{border-bottom:none}
+table.sym td.s{white-space:nowrap;font-weight:600;color:var(--bad);font-family:var(--font-print)}
+table.sym td.u{color:var(--ink-2);white-space:nowrap;font-size:12.5px;font-family:var(--font-mono)}
+
+/* ============ 类比 / 旁白 / 提示：夹在书页里的批注条 ============ */
+.analogy{
+  border-left:4px solid var(--viz-3);
+  border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);
+  background:var(--surface);padding:14px 20px;margin:20px 0;
+}
+.analogy .ah,.aside .ah{
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;
+  color:var(--warn);margin-bottom:7px;
+}
+.analogy p:last-child{margin-bottom:0}
+.aside{
+  border-left:2px dashed var(--line);padding:2px 0 2px 18px;margin:16px 0;
+  color:var(--ink-2);font-size:13.5px;line-height:1.8;
+}
+.aside .ah{
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;
+  color:var(--brand);margin-right:8px;margin-bottom:0;
+}
+.callout{
+  padding:13px 17px;margin:18px 0;font-size:14.5px;
+  border-left:4px solid var(--line);background:var(--surface-2);
+}
+.callout .ct{
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;
+  margin-bottom:6px;display:block;color:var(--ink-2);
+}
+.callout p:last-child{margin-bottom:0}
+.callout.tip{background:var(--ok-soft);border-left-color:var(--ok)}
+.callout.tip .ct{color:var(--ok)}
+.callout.warn{background:var(--warn-soft);border-left-color:var(--warn)}
+.callout.warn .ct{color:var(--warn)}
+.callout.trap{background:var(--bad-soft);border-left-color:var(--bad)}
+.callout.trap .ct{color:var(--bad)}
+
+/* ============ 可视化：读数卡 ============ */
+.viz-slot{margin:0;min-width:0}
+.viz-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.viz-title{font-family:var(--font-print);font-size:18px;font-weight:600;margin:0}
+canvas{
+  width:100%;height:auto;display:block;
+  background-color:var(--surface);
+  border:1px solid var(--line);touch-action:none;
+}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0 0}
+.ctrl{background:var(--surface-2);border:1px solid var(--line);padding:11px 13px;min-width:0}
+.ctrl-top{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;gap:8px}
+.ctrl-lab{font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;color:var(--ink-2)}
+.ctrl-val{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:600;color:var(--brand);font-size:13px}
+input[type=range]{width:100%;margin:9px 0 0;accent-color:var(--brand);cursor:pointer}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:13px;font-family:var(--font-mono);font-size:11px;color:var(--ink-2)}
+.legend i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle}
+.viz-note{font-size:13.5px;color:var(--ink-2);margin-top:13px;line-height:1.8;
+  border-top:1px dashed var(--line);padding-top:10px}
+
+/* ============ 自测：答题卡（颜色 + 边框 + 符号三重区分） ============ */
+.q{padding:18px 0;border-top:1px dashed var(--line);min-width:0}
+.q:first-of-type{border-top:none;padding-top:4px}
+.q-text{margin-bottom:12px;line-height:1.8;max-width:100%}
+.q-text strong{font-family:var(--font-mono);font-size:12.5px;color:var(--brand);margin-right:6px;letter-spacing:.04em}
+.opts{display:flex;flex-direction:column;gap:8px;min-width:0}
+.opt{
+  position:relative;text-align:left;background:var(--surface);
+  border:1px solid var(--line);border-left:3px solid var(--line);
+  padding:10px 38px 10px 14px;font-family:var(--font-ui);font-size:14.5px;
+  line-height:1.7;color:var(--ink);cursor:pointer;min-width:0;
+}
+.opt strong{font-family:var(--font-mono);font-size:12.5px;color:var(--brand);margin-right:8px;font-weight:600}
+.opt:hover:not(:disabled){border-color:var(--brand);border-left-color:var(--brand);background:var(--brand-soft)}
+.opt:disabled{cursor:default}
+.opt.right{border-left:3px solid var(--ok);background:var(--ok-soft);border-color:var(--ok)}
+.opt.wrong{border-left:3px solid var(--bad);background:var(--bad-soft);border-color:var(--bad)}
+.opt.dim{opacity:.5}
+.opt.right::after{content:"\2713";position:absolute;right:14px;top:50%;transform:translateY(-50%);
+  color:var(--ok);font-size:16px;font-weight:700}
+.opt.wrong::after{content:"\2717";position:absolute;right:14px;top:50%;transform:translateY(-50%);
+  color:var(--bad);font-size:16px;font-weight:700}
+.fill-row{display:flex;gap:8px;flex-wrap:wrap}
+input[type=text]{
+  flex:1;min-width:180px;border:1px solid var(--line);
+  padding:9px 12px;font-family:var(--font-ui);font-size:14.5px;
+  color:var(--ink);background:var(--surface);
+}
+input[type=text]:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
+.btn{
+  background:var(--brand);color:var(--surface);border:1px solid var(--brand);
+  padding:9px 17px;font-family:var(--font-mono);font-size:12.5px;letter-spacing:.04em;cursor:pointer;
+}
+.btn:hover:not(:disabled){filter:brightness(1.12)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover:not(:disabled){background:var(--surface-2);border-color:var(--brand);filter:none}
+.btn.sm{padding:6px 12px;font-size:11.5px}
+.explain{
+  margin-top:12px;padding:11px 15px;font-size:14px;line-height:1.8;
+  border-left:3px solid var(--line);background:var(--surface-2);
+}
+.explain.ok{border-left-color:var(--ok);background:var(--ok-soft)}
+.explain.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.explain .mine{font-family:var(--font-mono);font-size:11.5px;color:var(--ink-2)}
+
+/* ============ 闪卡 / 错题本 / 进度管理：双面检索卡 ============ */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:13px}
+.fc{cursor:pointer;min-width:0}
+.fc-in{position:relative;display:grid}
+.fc-f,.fc-b{
+  grid-area:1/1;min-width:0;min-height:138px;position:relative;
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px;display:flex;align-items:center;justify-content:center;
+  background:var(--surface);box-shadow:var(--shadow);
+}
+.fc-f{border-top:3px solid var(--brand)}
+.fc-b{background:var(--surface-2);border-top:3px solid var(--bad);opacity:0;pointer-events:none}
+.fc.flip .fc-f{opacity:0;pointer-events:none}
+.fc.flip .fc-b{opacity:1;pointer-events:auto}
+.fc-f::after,.fc-b::after{
+  content:"";position:absolute;right:-1px;bottom:-1px;width:15px;height:15px;
+  background:linear-gradient(135deg,transparent 50%,var(--bg) 50%);
+  border-top:1px solid var(--line);border-left:1px solid var(--line);pointer-events:none;
+}
+.fc-c{width:100%;min-width:0;text-align:center;font-size:14.5px;line-height:1.8;
+  overflow-wrap:break-word;font-family:var(--font-print)}
+.fc-c .katex{max-width:100%}
+.fc-c .katex-display{margin:.3em 0}
+.fc-btns{display:flex;gap:8px;margin-top:10px;justify-content:center}
+.known-box{
+  border:1px dashed var(--line);padding:16px;margin-top:4px;
+  font-family:var(--font-mono);font-size:11.5px;color:var(--ink-2);
+  text-align:center;background:var(--surface-2);
+}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.fail{
+  background:var(--bad-soft);border:1px solid var(--bad);border-left:4px solid var(--bad);
+  color:var(--bad);padding:11px 15px;font-size:13px;margin:12px 0;
+}
+.warn-tip{
+  background:var(--warn-soft);border:1px solid var(--warn);border-left:4px solid var(--warn);
+  color:var(--warn);padding:10px 14px;font-size:12.5px;margin:12px 0;
+}
+.badge{
+  display:inline-block;background:var(--bad-soft);color:var(--bad);
+  border:1px dashed var(--bad);border-radius:50%;padding:5px 12px;
+  font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;
+  transform:rotate(-7deg);
+}
+.io{
+  width:100%;min-height:100px;font-family:var(--font-mono);font-size:11.5px;
+  border:1px solid var(--line);padding:11px;margin-top:11px;
+  color:var(--ink);background:var(--surface-2);line-height:1.7;resize:vertical;
+}
+
+/* ============ 页脚：借阅记录条 ============ */
+footer{
+  margin-top:38px;padding-top:14px;border-top:3px double var(--line);
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em;
+  color:var(--ink-2);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+
+/* ============ 动效：只留页头入场一次 + 判题反馈 ============ */
+@media (prefers-reduced-motion:no-preference){
+  .bar-fill{transition:width .35s ease}
+  .opt{transition:border-color .15s,background .15s}
+  .btn{transition:filter .15s,background .15s,border-color .15s}
+  .fc-f,.fc-b{transition:opacity .24s ease}
+  @keyframes kpPop{0%{opacity:0;transform:translateY(-5px)}100%{opacity:1;transform:translateY(0)}}
+  .pop{animation:kpPop .3s ease-out both}
+  @keyframes hdIn{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
+  header.hd{animation:hdIn .45s ease-out both}
+}
+
+/* ============ 响应式 ============ */
+@media (max-width:700px){
+  .hero{flex-direction:column;gap:12px}
+  h1{font-size:25px;padding-left:12px}
+  .one-liner{font-size:15px}
+  .wrap{padding:0 15px 56px}
+  .bar-in{padding:9px 15px;gap:8px 10px}
+  /* 窄屏：导航与主题按钮独占第一行，标题、进度条依次换行 */
+  .bar-title{order:2;flex:1 1 100%;max-width:100%}
+  .bar-track{order:3;flex-basis:100%}
+  .bar-stat{order:4}
+  /* 触屏：按钮加大可点区域 */
+  .nav-btn{padding:6px 11px;font-size:12px}
+  section.card{padding:17px 16px;margin:16px 0}
+  .ctrls{grid-template-columns:1fr}
+  .grid{grid-template-columns:1fr}
+  .opt{padding-right:34px}
+  footer{flex-direction:column;gap:4px}
+}
+@media (max-width:390px){
+  h1{font-size:22px}
+  .formula{padding-left:6px;padding-right:6px}
+  .fc-f,.fc-b{min-height:120px;padding:14px}
+  .btn{padding:8px 12px}
+}
+
+/* ============ 打印：白纸黑字，按钮与滑块隐藏 ============ */
+@media print{
+  .bar{position:static;border-bottom:1px solid #999}
+  .btn,.ctrl,.fc-btns,.row-btns,input,textarea,.io,.nav,.nav-btn{display:none!important}
+  body{background:#fff!important;color:#111!important;font-size:11pt}
+  .wrap{max-width:none;padding:0}
+  section.card,.fc-f,.fc-b,.analogy,.aside,.callout,.q,.explain,.known-box,.opt,
+  table.sym th,.formula,canvas{
+    background:#fff!important;background-image:none!important;
+    color:#111!important;box-shadow:none!important;
+  }
+  .card h2,h1,.viz-title,.one-liner,.prereq,.bar-title,.bar-stat,footer,
+  .ctrl-lab,.ctrl-val,.fnote,.viz-note,.legend,.q-text,.opt,.fc-c,
+  table.sym td,.callout .ct,.analogy .ah,.tag,.badge,.mine{color:#111!important}
+  section.card,.fc,.q{break-inside:avoid;page-break-inside:avoid}
+  section.card::before,.fc-f::after,.fc-b::after,.opt::after{display:none!important}
+  header.hd{animation:none!important}
+  :root{color-scheme:light}
+}
+
+</style></head>
+<body>
+
+<div class="wrap">
+  <div class="bar">
+    <div class="bar-in">
+      <a class="nav" href="index.html">← 总览</a>
+      <a class="bar-title" href="#top">正弦函数的导数</a>
+      <div class="bar-track"><div class="bar-fill" id="pg-fill"></div></div>
+      <span class="bar-stat" id="pg-stat">载入中</span>
+      <a class="nav-btn" href="wrongbook.html">错题本</a>
+      <button class="nav-btn" type="button" data-theme-toggle>◐ 自动</button>
+    </div>
+  </div>
+
+  <header class="hd" id="top">
+    <div class="hero">
+      <div class="hero-txt">
+        <span class="course" id="hd-course"></span>
+        <h1 id="hd-title"></h1>
+        <p class="one-liner" id="hd-line"></p>
+        <p class="prereq" id="hd-pre"></p>
+      </div>
+    </div>
+  </header>
+
+  <div id="warn-slot"></div>
+  <div id="app"></div>
+
+  <footer>
+    <span id="ft-info"></span>
+    <span>本地页面 · 进度保存在本浏览器</span>
+  </footer>
+</div>
+
+<script id="kp-data" type="application/json">{"id": "derivative-of-sine", "title": "正弦函数的导数", "course": "高等数学", "oneLiner": "正弦求导得余弦，复合时别忘乘内层的系数", "prereq": ["导数的定义", "复合函数"], "sections": [{"type": "text", "md": "考前最容易丢分的地方，不是记不住 $(\\sin x)'=\\cos x$，而是遇到 $\\sin(kx)$、$\\sin(x^2)$ 时忘了链式法则那一层。这一页只讲清这一件事。"}, {"type": "formula", "title": "正弦导数与链式形式", "latex": "\\frac{d}{dx}\\sin(kx)=k\\cos(kx)", "note": "$k$ 为常数；更一般地 $(\\sin u)'=u'\\cos u$。"}, {"type": "symbols", "title": "符号拆解", "rows": [{"sym": "$\\sin(kx)$", "meaning": "以 $kx$ 为自变量的正弦", "unit": ""}, {"sym": "$k$", "meaning": "内层线性系数，决定周期", "unit": ""}, {"sym": "$k\\cos(kx)$", "meaning": "对 $x$ 求导后的结果", "unit": ""}, {"sym": "$u'$", "meaning": "内层函数对 $x$ 的导数", "unit": ""}]}, {"type": "analogy", "title": "打个比方", "md": "把它想成传送带：外层正弦是加工机器，内层 $kx$ 是送料速度。成品的变化率不只是机器本身的效率，还要乘上送料速度 $k$。漏掉 $k$，等于假设传送带匀速为 1。"}, {"type": "visual", "title": "拖动振幅与频率，看曲线和斜率", "viz": "function-plot", "params": [{"key": "A", "label": "振幅 A", "min": 0.2, "max": 3, "step": 0.1, "value": 1}, {"key": "k", "label": "频率 k", "min": 0.5, "max": 3, "step": 0.1, "value": 1}], "xRange": [-6.283, 6.283], "yRange": [-3.2, 3.2], "series": [{"label": "A·sin(kx)", "expr": "p.A*Math.sin(p.k*x)", "width": 2}, {"label": "A·k·cos(kx)（导数）", "expr": "p.A*p.k*Math.cos(p.k*x)", "width": 2, "dash": [5, 4]}, {"label": "y = 0", "expr": "0", "dash": [4, 4]}], "note": "把 k 从 1 拖到 2：正弦被压缩，导数曲线的振幅却翻了一倍——这就是那个容易被漏掉的 $k$。"}, {"type": "callout", "kind": "trap", "title": "高频易错", "md": "最典型的错是写成 $(\\sin(kx))'=\\cos(kx)$。错因是把 $kx$ 当成了 $x$，跳过了内层求导。凡是 $\\sin(\\cdot)$ 括号里不是单独的 $x$，都要补一个内层导数。"}, {"type": "list", "title": "考前速记", "ordered": false, "items": ["$(\\sin x)'=\\cos x$，$(\\cos x)'=-\\sin x$，别把符号记反", "复合一律用 $(\\sin u)'=u'\\cos u$，先找 $u$ 再求 $u'$", "常数倍可以提到求导号外，$\\sin(kx)$ 的导数是 $k\\cos(kx)$ 不是 $\\cos(kx)$"]}], "quiz": [{"type": "mc", "q": "$\\frac{d}{dx}\\sin(3x)$ 等于：", "options": ["$\\cos(3x)$", "$3\\cos(3x)$", "$\\frac{1}{3}\\cos(3x)$", "$-3\\cos(3x)$"], "answer": 1, "explain": "内层 $u=3x$，$u'=3$，所以结果是 $3\\cos(3x)$。A 漏了链式法则的 $u'$；C 把乘错成除；D 是把正弦记成余弦导数才会出现的负号。"}, {"type": "mc", "q": "$(\\sin(x^2))'$ 等于：", "options": ["$\\cos(x^2)$", "$2x\\cos(x^2)$", "$2\\cos(x^2)$", "$-\\cos(x^2)$"], "answer": 1, "explain": "内层 $u=x^2$，$u'=2x$，故为 $2x\\cos(x^2)$。A、C 都把内层导数算错或漏掉，D 符号也错。"}, {"type": "fill", "q": "$(\\sin(5x))'$ 中，结果里正弦前面的系数是？（填数字）", "answer": ["5", "5cos(5x)", "5\\cos(5x)"], "explain": "$\\sin(5x)$ 的导数是 $5\\cos(5x)$，系数是 5。"}], "flashcards": [{"front": "$(\\sin x)'$ 等于什么？", "back": "$\\cos x$"}, {"front": "复合正弦 $(\\sin u)'$ 的公式是什么？", "back": "$u'\\cos u$，别忘了内层的 $u'$"}, {"front": "$(\\cos x)'$ 的符号是正还是负？", "back": "负，$(\\cos x)'=-\\sin x$"}]}</script>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/katex/contrib/auto-render.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ========== 0. 载入 KP 数据 ========== */
+  var KP;
+  try {
+    KP = JSON.parse(document.getElementById('kp-data').textContent);
+  } catch (e) {
+    document.getElementById('app').innerHTML =
+      '<div class="fail">知识点数据解析失败：' + String(e) + '</div>';
+    return;
+  }
+
+  /* ========== 1. 工具 ========== */
+  /* 3.0: 曲线/坐标轴颜色可由 theme.css 的 --viz-* 变量驱动；
+     显式写在 JSON 里的 s.color 优先级最高，旧内容行为不变。 */
+  var VIZC = (function () {
+    function v(n, fb) {
+      try {
+        var x = getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+        return x || fb;
+      } catch (e) { return fb; }
+    }
+    var o = {
+      c1: v('--viz-1', '#4A6FA5'), c2: v('--viz-2', '#3E8E8A'),
+      c3: v('--viz-3', '#E8833A'), c4: v('--viz-4', '#5B6B7C'),
+      grid: v('--viz-grid', '#EDE9E2'), axis: v('--viz-axis', '#A9B4C2'),
+      tick: v('--viz-tick', '#7A8796'), err: v('--viz-error', '#DC2626')
+    };
+    /* 切换深浅主题后重读变量；某个变量缺失时回落到默认值，不留旧主题色 */
+    o.refresh = function () {
+      o.c1 = v('--viz-1', '#4A6FA5'); o.c2 = v('--viz-2', '#3E8E8A');
+      o.c3 = v('--viz-3', '#E8833A'); o.c4 = v('--viz-4', '#5B6B7C');
+      o.grid = v('--viz-grid', '#EDE9E2'); o.axis = v('--viz-axis', '#A9B4C2');
+      o.tick = v('--viz-tick', '#7A8796'); o.err = v('--viz-error', '#DC2626');
+      return o;
+    };
+    return o;
+  })();
+  function pickColor(explicit, fb) { return explicit || fb || VIZC.c1; }
+
+  var HAS_KATEX = (typeof window.katex !== 'undefined') &&
+                  (typeof window.renderMathInElement === 'function');
+
+  function el(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function inline(s) {
+    return esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  }
+  function md(s) {
+    var blocks = String(s == null ? '' : s).split(/\n{2,}/), out = [];
+    for (var i = 0; i < blocks.length; i++) {
+      var raw = blocks[i].trim();
+      if (!raw) continue;
+      var lines = raw.split('\n').map(function (l) { return l.trim(); })
+                     .filter(function (l) { return l.length; });
+      if (lines.every(function (l) { return /^[-*]\s+/.test(l); })) {
+        out.push('<ul>' + lines.map(function (l) {
+          return '<li>' + inline(l.replace(/^[-*]\s+/, '')) + '</li>'; }).join('') + '</ul>');
+      } else if (lines.every(function (l) { return /^\d+\.\s+/.test(l); })) {
+        out.push('<ol>' + lines.map(function (l) {
+          return '<li>' + inline(l.replace(/^\d+\.\s+/, '')) + '</li>'; }).join('') + '</ol>');
+      } else if (/^(&gt;|>)\s?/.test(lines[0])) {
+        out.push('<blockquote>' + lines.map(function (l) {
+          return inline(l.replace(/^(&gt;|>)\s?/, '')); }).join('<br>') + '</blockquote>');
+      } else {
+        out.push('<p>' + lines.map(inline).join('<br>') + '</p>');
+      }
+    }
+    return out.join('');
+  }
+  function math(node) {
+    if (!HAS_KATEX) return;
+    try {
+      window.renderMathInElement(node, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false }
+        ],
+        throwOnError: false
+      });
+    } catch (e) { /* 单块公式失败不影响其余内容 */ }
+  }
+  /* 无 KaTeX 时把数学源码降级为等宽文本展示，信息不丢失 */
+  function mathFallback(root) {
+    if (HAS_KATEX) return;
+    var t = root.textContent || '';
+    if (t.indexOf('$') > -1) root.innerHTML = '<code>' + esc(t) + '</code>';
+  }
+  function boot(name, fn) {
+    try { fn(); } catch (e) {
+      var w = el('div', 'fail', '「' + name + '」模块初始化失败，页面其余部分仍可使用。' +
+        '<br><code>' + esc(e && e.message || e) + '</code>');
+      document.getElementById('app').appendChild(w);
+    }
+  }
+
+  /* ========== 3. 进度存储（localStorage 不可用时降级为内存） ========== */
+  var Store = (function () {
+    var key = 'kp:' + KP.id + ':progress';
+    var base = { answered: {}, wrong: [], cards: {}, visits: 0, lastOpen: null };
+    var ok = true, data = base;
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (raw) { var p = JSON.parse(raw); for (var k in base) if (k in p) data[k] = p[k]; }
+      data.visits = (data.visits || 0) + 1;
+      data.lastOpen = new Date().toISOString();
+      window.localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) { ok = false; }
+    function save() { if (!ok) return; try { window.localStorage.setItem(key, JSON.stringify(data)); } catch (e2) {} }
+    return {
+      data: data,
+      available: function () { return ok; },
+      save: save,
+      reset: function () {
+        data = { answered: {}, wrong: [], cards: {}, visits: data.visits, lastOpen: null };
+        save();
+      },
+      exportText: function () { return JSON.stringify({ version: 1, id: KP.id, data: data }); },
+      importText: function (txt) {
+        var p = JSON.parse(txt);
+        if (!p || p.id !== KP.id) throw new Error('数据不属于本页（id=' + KP.id + '）');
+        for (var k in base) if (k in p.data) data[k] = p.data[k];
+        save();
+      }
+    };
+  })();
+
+  if (!Store.available()) {
+    document.getElementById('warn-slot').appendChild(
+      el('div', 'warn-tip', '当前环境无法写入本地存储（常见于以文件路径打开的隐私模式），'
+        + '本次错题与进度只在当前页面有效。可用页面底部的「导出进度」手动保存。'));
+  }
+
+  /* ========== 4. 页头 ========== */
+  boot('页头', function () {
+    document.getElementById('hd-course').textContent = KP.course || '';
+    document.getElementById('hd-title').textContent = KP.title || '';
+    document.getElementById('hd-line').innerHTML = inline(KP.oneLiner || '');
+    if (KP.prereq && KP.prereq.length) {
+      document.getElementById('hd-pre').textContent = '前置知识：' + KP.prereq.join(' · ');
+    }
+    document.getElementById('ft-info').textContent =
+      (KP.course || '') + (KP.id ? ' · ' + KP.id : '');
+    document.title = KP.title || document.title;
+
+  });
+
+  /* ========== 5. 正文区块 ========== */
+  var app = document.getElementById('app');
+
+  function renderSection(s) {
+    var wrap;
+    switch (s.type) {
+
+      case 'text':
+        wrap = el('section', 'card plain');
+        wrap.innerHTML = md(s.md);
+        break;
+
+      case 'formula':
+        wrap = el('section', 'card');
+        wrap.appendChild(el('h2', null, esc(s.title || '核心公式')));
+        var box = el('div', 'formula', '$$' + s.latex + '$$');
+        wrap.appendChild(box);
+        if (s.note) wrap.appendChild(el('div', 'fnote', md(s.note)));
+        mathFallback(box);
+        break;
+
+      case 'symbols':
+        wrap = el('section', 'card');
+        wrap.appendChild(el('h2', null, esc(s.title || '符号拆解')));
+        if (s.note) wrap.appendChild(el('div', 'fnote', md(s.note)));
+        var rows = s.rows || [];
+        var hasUnit = rows.some(function (r) { return r.unit; });
+        var tw = el('div', 'tblwrap');
+        var th = '<tr><th>符号</th><th>含义</th>' + (hasUnit ? '<th>单位 / 备注</th>' : '') + '</tr>';
+        var tb = rows.map(function (r) {
+          return '<tr><td class="s">' + inline(r.sym) + '</td><td>' + inline(r.meaning) + '</td>' +
+                 (hasUnit ? '<td class="u">' + inline(r.unit || '') + '</td>' : '') + '</tr>';
+        }).join('');
+        tw.innerHTML = '<table class="sym"><thead>' + th + '</thead><tbody>' + tb + '</tbody></table>';
+        wrap.appendChild(tw);
+        break;
+
+      case 'analogy':
+        wrap = el('div', 'analogy');
+        wrap.innerHTML = '<div class="ah">' + esc(s.title || '打个比方') + '</div>' + md(s.md);
+        break;
+
+      case 'aside':
+        wrap = el('div', 'aside');
+        wrap.innerHTML = (s.title ? '<span class="ah">' + esc(s.title) + '</span>' : '') + md(s.md);
+        break;
+
+      case 'list':
+        wrap = el('section', 'card');
+        if (s.title) wrap.appendChild(el('h2', null, esc(s.title)));
+        var items = (s.items || []).map(function (t) { return '<li>' + inline(t) + '</li>'; }).join('');
+        wrap.appendChild(el(s.ordered ? 'ol' : 'ul', null, items));
+        break;
+
+      case 'callout':
+        var kinds = { tip: '提 示', warn: '提 醒', trap: '易错陷阱' };
+        wrap = el('div', 'callout ' + (s.kind || 'tip'));
+        wrap.innerHTML = '<span class="ct">' + (s.title || kinds[s.kind] || '提 示') + '</span>' + md(s.md);
+        break;
+
+      case 'code':
+        wrap = el('section', 'card');
+        if (s.title) wrap.appendChild(el('h2', null, esc(s.title)));
+        wrap.appendChild(el('pre', null, '<code>' + esc(s.code) + '</code>'));
+        if (s.note) wrap.appendChild(el('div', 'fnote', md(s.note)));
+        break;
+
+      default:
+        wrap = el('section', 'card plain');
+        wrap.innerHTML = md(s.md || JSON.stringify(s));
+        break;
+    }
+    return wrap;
+  }
+
+  function renderSections() {
+    (KP.sections || []).forEach(function (s, i) {
+      if (s.type === 'visual') {
+        /* 占位：可视化稍后由 drawVisual 填充，保证卡片留在 sections 指定的位置 */
+        var slot = el('div', 'viz-slot');
+        slot.setAttribute('data-viz', i);
+        app.appendChild(slot);
+        return;
+      }
+      var node = renderSection(s);
+      if (!node) return;
+      app.appendChild(node);
+      math(node);
+    });
+  }
+  boot('正文', renderSections);
+
+  /* ========== 6. 可视化：滑块驱动 canvas ========== */
+  var HELPERS = {
+    fact: function (k) { var r = 1; for (var i = 2; i <= k; i++) r *= i; return r; },
+    clamp: function (v, a, b) { return Math.min(b, Math.max(a, v)); },
+    gamma: function (z) { // Stirling 近似的常用阶乘延拓（够用于演示）
+      if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * HELPERS.gamma(1 - z));
+      z -= 1; var x = 0.99999999999980993;
+      var c = [676.5203681218851, -1259.1392167224028, 771.32342877765313,
+               -176.61502916214059, 12.507343278686905, -0.13857109526572012,
+               9.9843695780195716e-6, 1.5056327351493116e-7];
+      for (var i = 0; i < c.length; i++) x += c[i] / (z + i + 1);
+      var t = z + 7.5;
+      return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+    }
+  };
+
+  function makeSeriesFn(expr, helpersSrc) {
+    var body = (helpersSrc || '') +
+      '\nreturn function evaluate(x, p, H){ return (' + expr + '); };';
+    return new Function('H', body)(HELPERS);
+  }
+
+  function setupCanvas(cv) {
+    var dpr = window.devicePixelRatio || 1;
+    var cssW = cv.clientWidth || 720;
+    var cssH = Math.round(cssW * 0.52);
+    cv.width = Math.round(cssW * dpr);
+    cv.height = Math.round(cssH * dpr);
+    cv.style.height = cssH + 'px';
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, W: cssW, H: cssH };
+  }
+  function trimNum(v) {
+    if (Math.abs(v) >= 1000 || (v !== 0 && Math.abs(v) < 0.01)) return v.toExponential(0);
+    return (Math.round(v * 100) / 100).toString();
+  }
+
+  function drawAxes(ctx, W, H, xr, yr, PAD) {
+    var x0 = xr[0], x1 = xr[1], y0 = yr[0], y1 = yr[1];
+    function sx(x) { return PAD + (x - x0) / (x1 - x0) * (W - 2 * PAD); }
+    function sy(y) { return H - PAD - (y - y0) / (y1 - y0) * (H - 2 * PAD); }
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = VIZC.grid;
+    var i, TICK = 8;
+    ctx.beginPath();
+    for (i = 0; i <= TICK; i++) {
+      var xv = x0 + (x1 - x0) * i / TICK, px = sx(xv);
+      ctx.moveTo(px, PAD * 0.4); ctx.lineTo(px, H - PAD * 0.4);
+      var yv = y0 + (y1 - y0) * i / TICK, py = sy(yv);
+      ctx.moveTo(PAD * 0.4, py); ctx.lineTo(W - PAD * 0.4, py);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = VIZC.axis;
+    ctx.beginPath();
+    if (y0 < 0 && y1 > 0) { ctx.moveTo(PAD * 0.4, sy(0)); ctx.lineTo(W - PAD * 0.4, sy(0)); }
+    if (x0 < 0 && x1 > 0) { ctx.moveTo(sx(0), PAD * 0.4); ctx.lineTo(sx(0), H - PAD * 0.4); }
+    ctx.stroke();
+    ctx.fillStyle = VIZC.tick;
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    for (i = 0; i <= TICK; i++) {
+      var tx = x0 + (x1 - x0) * i / TICK;
+      ctx.fillText(trimNum(tx), sx(tx), H - PAD * 0.4 + 14);
+    }
+    ctx.textAlign = 'right';
+    for (i = 0; i <= TICK; i++) {
+      var ty = y0 + (y1 - y0) * i / TICK;
+      ctx.fillText(trimNum(ty), PAD * 0.4 - 4, sy(ty) + 3);
+    }
+    return { sx: sx, sy: sy };
+  }
+
+  function drawVisual(sec, idx) {
+    var card = el('section', 'card');
+    var head = el('div', 'viz-head');
+    head.appendChild(el('h2', 'viz-title', esc(sec.title || '可视化演示')));
+    if (sec.tag) head.appendChild(el('span', 'tag', esc(sec.tag)));
+    card.appendChild(head);
+
+    var cv = el('canvas');
+    card.appendChild(cv);
+
+    var params = sec.params || [];
+    var P = {};
+    params.forEach(function (p) { P[p.key] = (p.value != null ? p.value : p.min); });
+
+    function fmtVal(v, p) {
+      var step = p.step || 1;
+      var dec = (String(step).split('.')[1] || '').length;
+      return Number(v).toFixed(dec) + (p.unit ? ' ' + p.unit : '');
+    }
+
+    var ctrls = el('div', 'ctrls');
+    var labels = {};
+    params.forEach(function (p) {
+      var box = el('div', 'ctrl');
+      box.innerHTML = '<div class="ctrl-top"><span class="ctrl-lab">' + esc(p.label) +
+        '</span><span class="ctrl-val"></span></div>';
+      var r = document.createElement('input');
+      r.type = 'range'; r.min = p.min; r.max = p.max; r.step = (p.step || 1);
+      r.value = P[p.key];
+      r.setAttribute('aria-label', p.label);
+      box.appendChild(r);
+      ctrls.appendChild(box);
+      var pv = box.querySelector('.ctrl-val');
+      labels[p.key] = pv;
+      pv.textContent = fmtVal(P[p.key], p);
+      r.addEventListener('input', function () {
+        P[p.key] = parseFloat(r.value);
+        pv.textContent = fmtVal(P[p.key], p);
+        paint();
+      });
+    });
+    card.appendChild(ctrls);
+
+    /* 图例色块的颜色在 paint() 里统一赋值，切主题后能跟着换 */
+    var lg = null, lgDots = [];
+    if (sec.series && sec.series.length) {
+      lg = el('div', 'legend');
+      sec.series.forEach(function (s) {
+        lg.insertAdjacentHTML('beforeend', '<span><i></i>' + esc(s.label || '') + '</span>');
+      });
+      lgDots = Array.prototype.slice.call(lg.querySelectorAll('i'));
+      card.appendChild(lg);
+    }
+    if (sec.note) {
+      var noteEl = el('div', 'viz-note', md(sec.note));
+      card.appendChild(noteEl);
+      math(noteEl);   // 图注里的行内公式同样要渲染，否则会露出 $...$
+    }
+
+    var host = app.querySelector('.viz-slot[data-viz="' + idx + '"]');
+    if (host) host.appendChild(card); else app.appendChild(card);
+    paint();
+    window.addEventListener('resize', function () { try { paint(); } catch (e) {} });
+    /* 深浅主题切换：画布与图例按新变量重绘 */
+    document.addEventListener('kp:themechange', function () {
+      VIZC.refresh();
+      try { paint(); } catch (e) {}
+    });
+
+    function paint() {
+      var g = setupCanvas(cv);
+      var ctx = g.ctx, W = g.W, H = g.H, PAD = 40;
+      if (lgDots.length) {
+        lgDots.forEach(function (node, i) {
+          node.style.background = pickColor((sec.series[i] || {}).color, VIZC.c1);
+        });
+      }
+      var viz = sec.viz || 'function-plot';
+      if (viz === 'custom') {
+        try {
+          new Function('ctx', 'p', 'W', 'H', 'helper', sec.code || 'return;')(ctx, P, W, H, HELPERS);
+        } catch (e) {
+          ctx.fillStyle = VIZC.err;
+          ctx.font = '13px sans-serif';
+          ctx.fillText('自定义绘图代码错误：' + (e && e.message), 20, 30);
+        }
+        return;
+      }
+      var xr = sec.xRange || [-5, 5], yr = sec.yRange || [-2, 2];
+      var m = drawAxes(ctx, W, H, xr, yr, PAD);
+      var sx = m.sx, sy = m.sy;
+
+      if (viz === 'function-plot') {
+        var N = W * 2;
+        (sec.series || []).forEach(function (s) {
+          var f = makeSeriesFn(s.expr, sec.helpers);
+          ctx.beginPath();
+          ctx.lineWidth = s.width || 2;
+          ctx.strokeStyle = pickColor(s.color, VIZC.c1);
+          if (s.dash) ctx.setLineDash(s.dash); else ctx.setLineDash([]);
+          var started = false;
+          for (var k = 0; k <= N; k++) {
+            var x = xr[0] + (xr[1] - xr[0]) * k / N;
+            var y;
+            try { y = f(x, P, HELPERS); } catch (e2) { y = NaN; }
+            if (!isFinite(y)) { started = false; continue; }
+            var px = sx(x), py = sy(HELPERS.clamp(y, yr[0], yr[1]));
+            if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        });
+      } else if (viz === 'parametric') {
+        var tr = sec.tRange || [0, 6.283185307], N2 = 1200;
+        (sec.series || []).forEach(function (s) {
+          var fx = makeSeriesFn(s.xt, sec.helpers);
+          var fy = makeSeriesFn(s.yt, sec.helpers);
+          ctx.beginPath();
+          ctx.lineWidth = s.width || 2;
+          ctx.strokeStyle = pickColor(s.color, VIZC.c2);
+          var started = false;
+          for (var k = 0; k <= N2; k++) {
+            var t = tr[0] + (tr[1] - tr[0]) * k / N2;
+            var X, Y;
+            try { X = fx(t, P, HELPERS); Y = fy(t, P, HELPERS); } catch (e3) { X = NaN; Y = NaN; }
+            if (!isFinite(X) || !isFinite(Y)) { started = false; continue; }
+            var px = sx(X), py = sy(Y);
+            if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        });
+      } else if (viz === 'vector-field') {
+        var fx2 = makeSeriesFn(sec.fx || '0', sec.helpers);
+        var fy2 = makeSeriesFn(sec.fy || '0', sec.helpers);
+        var n = sec.density || 18, sc = sec.scale || null;
+        var cellW = (W - 2 * PAD) / n, cellH = (H - 2 * PAD) / n;
+        ctx.strokeStyle = pickColor(sec.color, VIZC.c4);
+        ctx.lineWidth = 1;
+        for (var i = 0; i <= n; i++) {
+          for (var j = 0; j <= n; j++) {
+            var X2 = xr[0] + (xr[1] - xr[0]) * i / n, Y2 = yr[0] + (yr[1] - yr[0]) * j / n;
+            var U, V;
+            try { U = fx2(X2, P, HELPERS); V = fy2(Y2, P, HELPERS); } catch (e4) { U = NaN; V = NaN; }
+            if (!isFinite(U) || !isFinite(V)) continue;
+            var mag = Math.sqrt(U * U + V * V);
+            if (mag < 1e-9) continue;
+            var L = sc ? mag * sc : Math.min(cellW, cellH) * 0.8 * (mag / (1 + mag));
+            var ux = U / mag, uy = V / mag;
+            var cx = sx(X2), cy = sy(Y2);
+            var ex2 = cx + ux * L, ey2 = cy - uy * L;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex2, ey2); ctx.stroke();
+            var ah = Math.min(4, L * 0.35);
+            ctx.beginPath();
+            ctx.moveTo(ex2, ey2);
+            ctx.lineTo(ex2 - ah * (ux * 0.9 - uy * 0.4), ey2 + ah * (uy * 0.9 + ux * 0.4));
+            ctx.moveTo(ex2, ey2);
+            ctx.lineTo(ex2 - ah * (ux * 0.9 + uy * 0.4), ey2 + ah * (uy * 0.9 - ux * 0.4));
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.setLineDash([]);
+    }
+  }
+
+  boot('可视化', function () {
+    (KP.sections || []).forEach(function (s, i) {
+      if (s.type === 'visual') drawVisual(s, i);
+    });
+  });
+
+  /* ========== 7. 自测题 ========== */
+  function statOf() {
+    var qs = KP.quiz || [], answered = Store.data.answered, cards = Store.data.cards;
+    var n = qs.length, done = 0, right = 0;
+    qs.forEach(function (q, i) {
+      var a = answered[i];
+      if (a) { done++; if (a.ok) right++; }
+    });
+    var cardsTotal = (KP.flashcards || []).length, cardsKnown = 0;
+    (KP.flashcards || []).forEach(function (c, i) { if (cards[i]) cardsKnown++; });
+    return { total: n, done: done, right: right, cardsTotal: cardsTotal, cardsKnown: cardsKnown };
+  }
+
+  function paintProgress() {
+    var s = statOf();
+    var totalUnits = s.total + s.cardsTotal;
+    var doneUnits = s.right + s.cardsKnown;
+    var pct = totalUnits ? Math.round(doneUnits / totalUnits * 100) : 0;
+    document.getElementById('pg-fill').style.width = pct + '%';
+    var parts = [];
+    if (s.total) parts.push('题 ' + s.right + '/' + s.total + ' 掌握');
+    if (s.cardsTotal) parts.push('卡 ' + s.cardsKnown + '/' + s.cardsTotal);
+    document.getElementById('pg-stat').textContent = (parts.join(' · ') || '无练习项') + ' · ' + pct + '%';
+  }
+
+  function renderWrong(listNode, quizRoot) {
+    listNode.innerHTML = '';
+    var wrong = Store.data.wrong || [];
+    if (!wrong.length) {
+      listNode.appendChild(el('div', 'known-box', '还没有错题。做错的题会自动收进这里。'));
+      return;
+    }
+    wrong.forEach(function (idx) {
+      var q = (KP.quiz || [])[idx];
+      if (!q) return;
+      var box = el('div', 'q');
+      box.appendChild(el('div', 'q-text', '<strong>' + (idx + 1) + '.</strong> ' + inline(q.q)));
+      var mine = (Store.data.answered[idx] || {}).ans;
+      var mineTxt = '';
+      if (mine !== null && mine !== undefined) {
+        if (q.type === 'fill') mineTxt = String(mine);
+        else if (typeof mine === 'number' && q.options && q.options[mine]) {
+          mineTxt = 'ABCD'.charAt(mine) + '. ' + q.options[mine];
+        }
+      }
+      var mineHtml = mineTxt ? '<br><span class="mine">你上次选的是 <strong>' + inline(mineTxt) + '</strong></span>' : '';
+      if (q.type === 'fill') {
+        var ans = [].concat(q.answer || []).map(function (a) { return String(a); });
+        box.appendChild(el('div', 'explain ok', '参考答案：<code>' + esc(ans.join(' / ')) + '</code>' +
+          mineHtml + (q.explain ? '<br>' + md(q.explain) : '')));
+      } else {
+        var correct = q.options[q.answer];
+        box.appendChild(el('div', 'explain ok', '正确答案：<strong>' + inline(correct) + '</strong>' +
+          mineHtml + (q.explain ? '<br>' + md(q.explain) : '')));
+      }
+      var row = el('div', 'row-btns');
+      var redo = el('button', 'btn sm ghost', '重做');
+      redo.addEventListener('click', function () {
+        delete Store.data.answered[idx];
+        Store.data.wrong = (Store.data.wrong || []).filter(function (v) { return v !== idx; });
+        Store.save(); paintProgress(); renderWrong(listNode, quizRoot);
+        var target = quizRoot.querySelector('[data-qi="' + idx + '"]');
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          Array.prototype.forEach.call(target.querySelectorAll('.opt'), function (b) {
+            b.classList.remove('right', 'wrong', 'dim'); b.disabled = false;
+          });
+          var ex = target.querySelector('.explain'); if (ex) ex.remove();
+        }
+      });
+      var del = el('button', 'btn sm ghost', '移出错题本');
+      del.addEventListener('click', function () {
+        Store.data.wrong = (Store.data.wrong || []).filter(function (v) { return v !== idx; });
+        Store.save(); renderWrong(listNode, quizRoot);
+      });
+      row.appendChild(redo); row.appendChild(del);
+      box.appendChild(row);
+      listNode.appendChild(box);
+      math(box);
+    });
+  }
+
+  function renderQuiz() {
+    var qs = KP.quiz || [];
+    if (!qs.length) return;
+    var card = el('section', 'card');
+    var h = el('h2', null, '自测');
+    h.insertAdjacentHTML('beforeend', '<span class="tag">点选项即时判定</span>');
+    card.appendChild(h);
+
+    qs.forEach(function (q, i) {
+      var node = el('div', 'q');
+      node.setAttribute('data-qi', i);
+      node.appendChild(el('div', 'q-text', '<strong>' + (i + 1) + '.</strong> ' + inline(q.q)));
+      var fb = el('div');
+      node.appendChild(fb);
+
+      var saved = Store.data.answered[i];
+
+      function finish(ok, ans) {
+        var prevA = Store.data.answered[i] || {};
+        Store.data.answered[i] = {
+          ok: ok,
+          ans: (ans === undefined || ans === null) ? null : ans,
+          at: Date.now(),
+          tries: (prevA.tries || 0) + 1
+        };
+        if (ok) {
+          Store.data.wrong = (Store.data.wrong || []).filter(function (v) { return v !== i; });
+        } else if ((Store.data.wrong || []).indexOf(i) === -1) {
+          Store.data.wrong = (Store.data.wrong || []).concat([i]);
+        }
+        Store.save();
+        paintProgress();
+        if (wrongList) renderWrong(wrongList, card);
+      }
+      function explainBox(ok) {
+        var b = el('div', 'explain ' + (ok ? 'ok' : 'bad'),
+          (ok ? '正确。' : '不对。') + (q.explain ? ' ' + md(q.explain) : ''));
+        b.classList.add('pop');
+        return b;
+      }
+
+      if ((q.type || 'mc') === 'fill') {
+        var row = el('div', 'fill-row');
+        var inp = document.createElement('input');
+        inp.type = 'text';
+        inp.placeholder = '输入答案后回车';
+        inp.setAttribute('aria-label', '第' + (i + 1) + '题答案');
+        var go = el('button', 'btn', '提交');
+        row.appendChild(inp); row.appendChild(go);
+        fb.appendChild(row);
+        function judgeFill() {
+          var v = String(inp.value || '').trim().toLowerCase().replace(/\s+/g, '');
+          if (!v) return;
+          var okList = [].concat(q.answer || []).map(function (a) {
+            return String(a).trim().toLowerCase().replace(/\s+/g, '');
+          });
+          var ok = okList.indexOf(v) > -1;
+          inp.disabled = true; go.disabled = true;
+          fb.appendChild(explainBox(ok));
+          math(fb);
+          finish(ok, String(inp.value || '').trim());
+        }
+        go.addEventListener('click', judgeFill);
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') judgeFill(); });
+        if (saved) { inp.disabled = true; go.disabled = true; }
+      } else {
+        var opts = el('div', 'opts');
+        (q.options || []).forEach(function (optText, oi) {
+          var b = el('button', 'opt', '<strong>' + 'ABCD'.charAt(oi) + '.</strong> ' + inline(optText));
+          b.addEventListener('click', function () {
+            if (b.disabled) return;
+            var ok = (oi === q.answer);
+            b.classList.add(ok ? 'right' : 'wrong');
+            Array.prototype.forEach.call(opts.querySelectorAll('.opt'), function (x, xi) {
+              x.disabled = true;
+              if (xi === q.answer) x.classList.add('right');
+              else x.classList.add('dim');
+            });
+            var fb2 = explainBox(ok);
+            fb.appendChild(fb2);
+            math(fb);
+            finish(ok, oi);
+          });
+          opts.appendChild(b);
+        });
+        fb.appendChild(opts);
+        if (saved) {
+          Array.prototype.forEach.call(opts.querySelectorAll('.opt'), function (x, xi) {
+            x.disabled = true;
+            if (xi === q.answer) x.classList.add('right');
+            else x.classList.add('dim');
+          });
+        }
+      }
+      card.appendChild(node);
+      math(node);
+    });
+
+    app.appendChild(card);
+
+    /* 错题本 */
+    var wb = el('section', 'card');
+    var wh = el('h2', null, '错题本');
+    wh.insertAdjacentHTML('beforeend', '<span class="tag">自动收录做错的题</span>');
+    wb.appendChild(wh);
+    var wrongList = el('div');
+    wb.appendChild(wrongList);
+    app.appendChild(wb);
+    renderWrong(wrongList, card);
+  }
+  boot('自测题', renderQuiz);
+
+  /* ========== 8. 闪卡 ========== */
+  function renderCards() {
+    var fs = KP.flashcards || [];
+    if (!fs.length) return;
+    var card = el('section', 'card');
+    var h = el('h2', null, '闪卡');
+    h.insertAdjacentHTML('beforeend', '<span class="tag">点击卡片翻面</span>');
+    card.appendChild(h);
+    var grid = el('div', 'grid');
+    fs.forEach(function (f, i) {
+      var wrap = el('div');
+      var fc = el('div', 'fc');
+      var inner = el('div', 'fc-in');
+      inner.innerHTML = '<div class="fc-f"><div class="fc-c">' + inline(f.front) +
+        '</div></div><div class="fc-b"><div class="fc-c">' + inline(f.back) + '</div></div>';
+      fc.appendChild(inner);
+      fc.setAttribute('tabindex', '0');
+      function flip() { fc.classList.toggle('flip'); }
+      fc.addEventListener('click', flip);
+      fc.addEventListener('keydown', function (e) {
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); }
+      });
+      wrap.appendChild(fc);
+      var row = el('div', 'fc-btns');
+      var bk = el('button', 'btn sm ghost', '认识');
+      var bu = el('button', 'btn sm ghost', '不认识');
+      function mark(v) {
+        Store.data.cards[i] = v;
+        Store.save(); paintProgress();
+        bk.style.borderColor = v ? 'var(--ok)' : 'var(--line)';
+        bu.style.borderColor = (!v) ? 'var(--bad)' : 'var(--line)';
+      }
+      bk.addEventListener('click', function (e) { e.stopPropagation(); mark(true); });
+      bu.addEventListener('click', function (e) { e.stopPropagation(); mark(false); });
+      if (Store.data.cards[i]) mark(Store.data.cards[i]);
+      row.appendChild(bk); row.appendChild(bu);
+      wrap.appendChild(row);
+      grid.appendChild(wrap);
+      var front = inner.querySelector('.fc-f'), back = inner.querySelector('.fc-b');
+      mathFallback(front); mathFallback(back);
+      math(front); math(back);
+    });
+    card.appendChild(grid);
+    app.appendChild(card);
+  }
+  boot('闪卡', renderCards);
+
+  /* ========== 9. 进度导出 / 导入 / 重置 ========== */
+  function renderIO() {
+    var card = el('section', 'card');
+    card.appendChild(el('h2', null, '进度管理'));
+    var ta = document.createElement('textarea');
+    ta.className = 'io';
+    ta.placeholder = '点「导出进度」把本机学习记录填到这里，复制保存；换设备或换浏览器时粘贴回来点「导入进度」。';
+    card.appendChild(ta);
+    var row = el('div', 'row-btns');
+    var be = el('button', 'btn sm', '导出进度');
+    be.addEventListener('click', function () { ta.value = Store.exportText(); ta.select(); });
+    var bi = el('button', 'btn sm', '导入进度');
+    bi.addEventListener('click', function () {
+      try { Store.importText(ta.value); ta.value = '导入成功，正在刷新…'; location.reload(); }
+      catch (e5) { ta.value = '导入失败：' + (e5 && e5.message || e5); }
+    });
+    var br = el('button', 'btn sm ghost', '重置本页进度');
+    br.addEventListener('click', function () {
+      if (window.confirm('确定清空本页的答题记录、错题本和闪卡标记？')) { Store.reset(); location.reload(); }
+    });
+    row.appendChild(be); row.appendChild(bi); row.appendChild(br);
+    card.appendChild(row);
+    app.appendChild(card);
+  }
+  boot('进度管理', renderIO);
+
+  paintProgress();
+
+})();
+</script>
+</body>
+</html>

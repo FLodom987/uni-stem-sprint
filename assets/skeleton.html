@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__KP_TITLE__</title>
+<link rel="stylesheet" href="{{KATEX_BASE}}/katex.min.css">
+<script>__THEME_JS__</script>
+<style>
+__STYLE__
+</style></head>
+<body>
+
+<div class="wrap">
+  <div class="bar">
+    <div class="bar-in">
+      <a class="nav" href="index.html">← 总览</a>
+      <a class="bar-title" href="#top">__KP_TITLE__</a>
+      <div class="bar-track"><div class="bar-fill" id="pg-fill"></div></div>
+      <span class="bar-stat" id="pg-stat">载入中</span>
+      <a class="nav-btn" href="wrongbook.html">错题本</a>
+      <button class="nav-btn" type="button" data-theme-toggle>◐ 自动</button>
+    </div>
+  </div>
+
+  <header class="hd" id="top">
+    <div class="hero">
+      <div class="hero-txt">
+        <span class="course" id="hd-course"></span>
+        <h1 id="hd-title"></h1>
+        <p class="one-liner" id="hd-line"></p>
+        <p class="prereq" id="hd-pre"></p>
+      </div>
+    </div>
+  </header>
+
+  <div id="warn-slot"></div>
+  <div id="app"></div>
+
+  <footer>
+    <span id="ft-info"></span>
+    <span>本地页面 · 进度保存在本浏览器</span>
+  </footer>
+</div>
+
+<script id="kp-data" type="application/json">__KP_JSON__</script>
+<script src="{{KATEX_BASE}}/katex.min.js"></script>
+<script src="{{KATEX_BASE}}/contrib/auto-render.min.js"></script>
+<script>
+__APP_JS__
+</script>
+</body>
+</html>

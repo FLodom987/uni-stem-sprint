@@ -1,0 +1,15 @@
+{
+  "generatedAt": "2026-12-08 13:59",
+  "pages": [
+    {
+      "id": "derivative-of-sine",
+      "title": "正弦函数的导数",
+      "course": "高等数学",
+      "oneLiner": "正弦求导得余弦，复合时别忘乘内层的系数",
+      "file": "derivative-of-sine.html",
+      "quizCount": 3,
+      "cardCount": 3,
+      "vizCount": 1
+    }
+  ]
+}
