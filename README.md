@@ -1,6 +1,6 @@
 # 3.0 前端设计脚手架（突击复习 · 面向学生）
 
-这是 `uni-stem-study-page` 的 **3.0 重定位脚手架**：把可复用资产从 2.1.3 抽出来、按层拆好，交给前端重新设计视觉骨架。使用者从「自己自学」变为「学生考前突击复习」。
+这是 `uni-stem-study-page` 的 **3.0 重定位脚手架**：把可复用资产从 2.1.3 抽出来、按层拆好，交给你重新设计视觉骨架。产品的服务对象也从「作者自用」变为「学生考前突击复习」。
 
 > 这一包是**前端视觉与交互的交付底座**，不是可直接安装的成品 Skill。
 > 逻辑层与视觉层均已可用，三页统一为「纸墨」主题；内容层与 `SKILL.md` 的 3.0 重写尚未动工。
@@ -9,10 +9,10 @@
 ## 你只需要碰一个文件
 
 ```
-assets/theme.css        ← 前端地盘，整体替换即可
+assets/theme.css        ← 你的地盘，整体替换即可
 ```
 
-改完运行下面两条，产物是单文件 HTML，双击就能看：
+改完后运行下面三条命令，产物是单文件 HTML，双击就能看：
 
 ```bash
 python scripts/build.py --topics topics/ --out out/ --title "复习总览"
@@ -24,11 +24,11 @@ python scripts/smoke.py --out out/
 `theme-boot.js` 注入 `__THEME_JS__`，所以**改样式不需要碰任何 HTML 或 JS**。
 示例页面 `topics/derivative-of-sine.json` 已可直接构建。三个产物同处 `out/`，顶栏可互相跳转。
 
-## 三层是怎么分的
+## 分层是怎么分的
 
 | 层 | 文件 | 归属 | 说明 |
 |---|---|---|---|
-| 视图层 | `assets/theme.css` | **前端自由设计** | 全部 CSS 变量、组件样式、三档主题配色、响应式、动效、打印 |
+| 视图层 | `assets/theme.css` | **你自由设计** | 全部 CSS 变量、组件样式、三档主题配色、响应式、动效、打印 |
 | 契约线 | `references/component-contract.md` | 双方遵守 | DOM 钩子 id、状态 class、属性钩子、占位符、JSON 协议 |
 | 逻辑层 | `assets/app.js` | 冻结，勿改 | 文本渲染、判题、闪卡、canvas 绘图、进度存储、模块容错 |
 | 主题层 | `assets/theme-boot.js` | 冻结，勿改 | 三档主题切换、跨页记忆、首屏防闪；三页共用同一份 |
@@ -36,17 +36,17 @@ python scripts/smoke.py --out out/
 | 数据层 | `topics/*.json` / `schema/` | 内容作者 | 字段见 `schema/topic.schema.md` |
 | 构建层 | `scripts/*.py` | 冻结，勿改 | build / smoke / coverage / 错题本 / 押题卷 / 速查表 |
 
-**改动前必读 `references/component-contract.md`**，那里列了所有不能动的 id 与 class。
+**动手前请先读 `references/component-contract.md`**，那里列了所有不能动的 id 与 class。
 变量清单见 `references/design-tokens.md`；`references/viz-recipes.md` 是滑块演示图的画法配方。
 
 ## 目录
 
 ```
 cram-review-3.0-scaffold/
-├── README.md                     ← 本文件（前端入口）
+├── README.md                     ← 本文件（你从这里开始）
 ├── HANDOFF.md                     ← 交付说明 / 未覆盖 / 待决项 / 回滚
 ├── assets/
-│   ├── theme.css                  ★ 前端地盘
+│   ├── theme.css                  ★ 你改这个文件
 │   ├── app.js                     冻结逻辑层
 │   ├── theme-boot.js              主题切换（三页共用）
 │   ├── skeleton.html              DOM 骨架 + 占位符 + 顶栏导航
@@ -62,7 +62,7 @@ cram-review-3.0-scaffold/
 │   ├── topic.schema.md            知识点 JSON 字段手册
 │   └── review-plan.schema.md      考点账本 / 复习计划结构（预留）
 ├── references/
-│   ├── component-contract.md      ★ 前端契约
+│   ├── component-contract.md      ★ 改动前必读
 │   ├── design-tokens.md             CSS 变量清单
 │   └── viz-recipes.md              演示图配方（含旧色值，待同步）
 ├── examples/                       示例 JSON
@@ -90,7 +90,7 @@ cram-review-3.0-scaffold/
 ## 已明确的四个方向决策
 
 1. **视觉骨架重新设计** —— 切断 2.1.3 对 teach-gen 视觉骨架的衍生关系，也是开源合规的最干净路径。
-2. **使用者变为学生** —— 主打考前突击复习；押题卷、错题本、速查表从「可选」升为主力。
+2. **服务对象改为学生** —— 主打考前突击复习；押题卷、错题本、速查表从「可选」升为主力。
 3. **直观演示图保留** —— 滑块驱动的 canvas 演示、viz 配方全部保留，配色改为 CSS 变量驱动。
 4. **陪学角色移除** —— 立绘 SVG、角色台词、`character` 字段、`char` 区块全部去掉；若最终要保留，恢复路径见 `HANDOFF.md`。
 
